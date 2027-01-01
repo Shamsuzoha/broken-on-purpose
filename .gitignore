@@ -1,0 +1,4 @@
+# Files the labs or their instructions create next to the sources.
+lab-ca.pem
+*.new
+*.orig

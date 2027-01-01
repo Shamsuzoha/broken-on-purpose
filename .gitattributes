@@ -1,0 +1,7 @@
+# Linux line endings for every text file, on every machine.
+* text=auto eol=lf
+*.sh text eol=lf
+
+# The one exception: this file has Windows line endings on purpose.
+# They are the fault in lab 03, so Git must never convert them.
+03-wont-start/api/start.sh -text
