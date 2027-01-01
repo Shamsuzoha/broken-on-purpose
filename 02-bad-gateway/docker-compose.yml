@@ -1,0 +1,35 @@
+name: broken-02
+
+services:
+  # Added yesterday: sends the order confirmation emails.
+  worker:
+    image: python:3.12-slim
+    command: python -u /opt/worker/worker.py
+    volumes:
+      - ./worker:/opt/worker:ro
+    restart: unless-stopped
+
+  app:
+    image: python:3.12-slim
+    command: python -u /opt/app/app.py
+    volumes:
+      - ./app:/opt/app:ro
+    depends_on:
+      - worker
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:1.29-alpine
+    ports:
+      - "127.0.0.1:8102:80"
+    volumes:
+      - ./proxy/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      - app
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.210.2.0/24
