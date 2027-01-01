@@ -26,8 +26,8 @@ they really gave.
 | 09 | [The database dies whenever the sales report runs](09-database-killed/) | PostgreSQL, memory | ★★★ |
 | 10 | [The deploy hangs and the whole shop is frozen](10-frozen-deploy/) | PostgreSQL locks | ★★★ |
 
-All ten are about the same small online shop, so nothing needs explaining
-twice. They are independent: start with any of them.
+Nearly all of them are set in the same kind of small online shop, so little
+needs explaining twice. They are independent: start with any of them.
 
 ## How to do a lab
 
@@ -41,44 +41,54 @@ docker compose up -d --build    # start the broken server
 
 Read the lab's `README.md`: it has the ticket and what you need to know about
 the setup. Then investigate the way you would on a real server, with
-`docker compose logs`, `docker compose exec`, and the files in the lab folder.
-When `./check.sh` prints `Fixed.`, you are done.
+`docker compose logs`, `docker compose exec`, and the server's own files in
+the lab folder. When `./check.sh` prints `Fixed.`, you are done.
 
 ```bash
 docker compose down -v          # stop the lab and delete its data
 git checkout -- .               # undo your edits to the lab's files
 ```
 
-Each lab folder has four parts:
+Besides the server itself, each lab folder has four files:
 
 | File | What it is |
 |---|---|
 | `README.md` | The ticket, how to start, and hints that stay folded until you open them |
-| `check.sh` | Tests from the outside whether the fault is fixed. It tests the cause, too: several labs fail a fix that only makes the symptom go away |
+| `check.sh` | Tests whether the fault is fixed: first what a customer would notice, then, in most labs, whether the cause is gone. A fix that only hides the symptom fails |
 | `SOLUTION.md` | The investigation from first symptom to cause, the fix, and how to keep it from happening again |
 | `solution.sh` | The fix as a script |
 
-The last two are spoilers.
+The last two are spoilers. So is everything marked `LAB STAGING`: the scripts
+and stand-in services that put a lab into its broken state. A file that is
+nothing but staging begins with a warning, so you will not read one by
+accident. The tools at the top of this repository (`test.sh`, `lint.sh`,
+`.gitattributes`) give a little away about some labs, too.
+
+A check may look inside the containers, and in labs 06 and 07 it runs the
+server's nightly job to see what the job does. Each lab's `README.md` says so
+where it matters.
 
 ## What is real and what is staged
 
-The faults are real. The kernel really kills the database process, nginx
-really serves the expired certificate, cron really cuts the command short. No
-`sleep` stands in for a slow server, and no script prints an error that the
-real software would not print. The output in the write-ups is copied from a
-terminal.
+The faults are real. Every lab runs the real software (nginx, cron,
+PostgreSQL, the Linux kernel's own mechanisms), and it fails for the reason it
+fails on a production server. No `sleep` stands in for a slow server, and no
+script prints an error that the real software would not print. The output in
+the write-ups is copied from a terminal.
 
-What a fresh container cannot have is a past. So part of each lab is staging:
-on first start it dates files back, writes the log lines and mails of the last
-weeks, or starts things in a fixed order. Two tools are stand-ins, because a lab has
-no public domain name: in lab 06 a small script plays certbot and a home-made
-certificate authority plays Let's Encrypt. Every `SOLUTION.md` ends with a
-section that says exactly what was staged.
+What a fresh container cannot have is a past. So most labs have some staging:
+on first start they date files back, write the log lines and mails of the
+last weeks, or start things in a fixed order. A few programs are stand-ins,
+because a lab has no public domain name, no mail server and no other
+companies around it: a script that plays certbot, a home-made certificate
+authority, a local mail drop, and two tiny services that play machines
+belonging to somebody else. Every `SOLUTION.md` ends with a section that says
+exactly what was staged.
 
 ## How the labs are tested
 
-A lab is only useful if it is broken in the way its write-up says, and fixed
-by the fix it describes. `test.sh` proves both, for every lab:
+A lab is only useful if it is really broken, and really fixed by the fix its
+write-up describes. `test.sh` checks both, for every lab:
 
 1. start the lab in a temporary copy
 2. run `check.sh`: it has to fail
@@ -91,22 +101,28 @@ by the fix it describes. `test.sh` proves both, for every lab:
 ./lint.sh            # shellcheck, and the repository's own rules
 ```
 
-GitHub Actions runs both on every push and once a week. The weekly run is
-there because the labs build on images of nginx, PostgreSQL, Python and
-Debian that keep changing.
+GitHub Actions runs both on every push to `main`, on pull requests, and once
+a week. The weekly run is there because the labs build on images of nginx,
+PostgreSQL, Python and Debian that keep changing. GitHub pauses scheduled
+runs after 60 days without a commit, so on a quiet repository the badge shows
+the last run, not last week's.
 
 ## Requirements
 
 - Docker Engine 25 or newer with the Compose plugin (`docker compose`)
 - `bash` and `curl`
 - about 1.5 GB of disk space for the images
+- a checkout that other users can read, which is the default on most systems.
+  The databases in labs 09 and 10 run as their own user and read files from
+  the lab folder. If your `umask` is 077, run `chmod -R o+rX .` after cloning.
 
-Tested on Linux with Docker Engine 29, and in GitHub Actions on Ubuntu 24.04.
-I have not tried Docker Desktop on macOS or Windows.
+Tested on Linux with Docker Engine 29, and in GitHub Actions on Ubuntu 24.04
+with Docker Engine 28. I have not tried Docker Desktop on macOS or Windows.
 
-The labs listen on `127.0.0.1` only, on ports 8101 to 8110, 8404 and 8406.
-Lab 09 needs Docker to enforce a memory limit, which rootless Docker does not
-always do.
+The labs listen on `127.0.0.1` only, on ports between 8101 and 8110 and on
+8404 and 8406. Lab 09 needs a host with cgroup v2, which every current
+distribution has, and a Docker that enforces memory limits, which rootless
+Docker does not always do.
 
 ## About
 
