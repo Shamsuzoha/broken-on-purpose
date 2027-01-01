@@ -1,0 +1,3 @@
+#!/bin/sh
+# Nightly cleanup: stops the access log from filling the data disk.
+rm -f /srv/shop/log/*.log

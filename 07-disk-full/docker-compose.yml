@@ -1,0 +1,13 @@
+name: broken-07
+
+services:
+  shop:
+    build: ./shop
+    ports:
+      - "127.0.0.1:8107:8000"
+    tmpfs:
+      # The server's data disk: small, like on the cheapest hosting plan.
+      - /srv:size=48m
+    volumes:
+      - ./shop/cron.daily:/etc/cron.daily:ro
+    restart: unless-stopped
