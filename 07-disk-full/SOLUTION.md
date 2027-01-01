@@ -16,14 +16,14 @@ that it empties the log in place, and tell the shop to reopen its log.
 $ curl -si -X POST -d '{"product": "Oolong 50 g", "qty": 1}' http://127.0.0.1:8107/orders
 HTTP/1.0 500 Internal Server Error
 Server: shop/1.0 Python/3.12.16
-Date: Fri, 01 Jan 2027 18:22:49 GMT
+Date: Fri, 01 Jan 2027 20:00:09 GMT
 Content-Type: application/json
 Content-Length: 39
 
 {"error": "Could not save your order"}
 
 $ docker compose logs --tail 1 shop
-shop-1  | ERROR could not save order 18f6b8536fcf9fb2: [Errno 28] No space left on device
+shop-1  | ERROR could not save order 18f6bda323ae17aa: [Errno 28] No space left on device
 ```
 
 ### 2. Full of what?
@@ -40,16 +40,18 @@ tmpfs            48M   48M     0 100% /srv
 
 # ls -la /srv/shop/log
 total 0
-drwxr-xr-x 2 root root 40 Jan  1 18:22 .
-drwxr-xr-x 4 root root 80 Jan  1 18:22 ..
+drwxr-xr-x 2 root root 40 Jan  1 20:00 .
+drwxr-xr-x 4 root root 80 Jan  1 20:00 ..
 ```
 
 `df` asks the file system how much is in use: 48 MB. `du` adds up the files
 it can find: 12 KB. The client was right, there is nothing to delete. The log
 folder is empty.
 
-When `df` and `du` disagree this much, the space belongs to files that have
-no name any more.
+When `df` and `du` disagree this much, the usual reason is a file that has no
+name any more. The other classic is files hidden underneath a mount point,
+written into a folder before a disk was mounted over it. Nothing is mounted
+inside `/srv` here, so that one is out.
 
 It is also worth one look at `df -i`: a disk can be "full" because it has run
 out of file entries (inodes) while space is left. Not here:
@@ -69,7 +71,7 @@ open files that no folder points to any more:
 ```console
 # lsof +L1
 COMMAND PID USER FD   TYPE DEVICE SIZE/OFF NLINK NODE NAME
-python    1 root 3w   REG  0,205 50319360     0    5 /srv/shop/log/access.log (deleted)
+python    1 root 3w   REG  0,220 50319360     0    5 /srv/shop/log/access.log (deleted)
 ```
 
 There are the 48 MB: the shop (process 1) holds a deleted `access.log` open
@@ -78,15 +80,15 @@ for writing. Without `lsof`, the same is visible in `/proc`:
 ```console
 # ls -l /proc/1/fd
 total 0
-lrwx------ 1 root root 64 Jan  1 18:22 0 -> /dev/null
-l-wx------ 1 root root 64 Jan  1 18:22 1 -> pipe:[10809575]
-l-wx------ 1 root root 64 Jan  1 18:22 2 -> pipe:[10809576]
-l-wx------ 1 root root 64 Jan  1 18:22 3 -> /srv/shop/log/access.log (deleted)
-lrwx------ 1 root root 64 Jan  1 18:22 4 -> socket:[10797652]
+lrwx------ 1 root root 64 Jan  1 20:00 0 -> /dev/null
+l-wx------ 1 root root 64 Jan  1 20:00 1 -> pipe:[13899062]
+l-wx------ 1 root root 64 Jan  1 20:00 2 -> pipe:[13899063]
+l-wx------ 1 root root 64 Jan  1 20:00 3 -> /srv/shop/log/access.log (deleted)
+lrwx------ 1 root root 64 Jan  1 20:00 4 -> socket:[13889254]
 
 # tail -n 2 /proc/1/fd/3
-203.0.113.196 - - [01/Jan/2027:15:22:33 +0000] "GET / HTTP/1.1" 200 1245
-203.0.113.197 - - [01/Jan/2027:15:22:
+203.0.113.196 - - [01/Jan/2027:17:00:04 +0000] "GET / HTTP/1.1" 200 1245
+203.0.113.197 - - [01/Jan/2027:17:00:
 ```
 
 The file can still be read through that entry. It is the access log. Its last
@@ -102,9 +104,22 @@ ago, which is when the orders stopped.
 rm -f /srv/shop/log/*.log
 ```
 
-The job that was meant to protect the disk. Each night it removes the log's
-name. The shop never notices: it opened the file once at start and writes to
-it ever since. So the log was never cleaned, only hidden.
+The job that was meant to protect the disk. On the first night after the shop
+was started it removed the log's name, and on every night since it has found
+nothing to remove. The shop never noticed: it opened the file once at start
+and has written to it ever since. So the log was never cleaned, only hidden.
+
+That is also why the fault took so long to show. The hidden log begins three
+weeks ago:
+
+```console
+# head -n 1 /proc/1/fd/3
+203.0.113.1 - - [11/Dec/2026:20:00:07 +0000] "GET / HTTP/1.1" 200 1200
+```
+
+The shop has been running since then. Each earlier restart must have closed
+the hidden file of its day and given the space back, which is how a fault
+like this stays out of sight for months.
 
 ## Fix
 
@@ -154,18 +169,28 @@ $ docker compose exec shop kill -HUP 1
 
 $ docker compose exec shop ls -la /srv/shop/log
 total 0
-drwxr-xr-x 2 root root 60 Jan  1 18:22 .
-drwxr-xr-x 4 root root 80 Jan  1 18:22 ..
--rw-r--r-- 1 root root  0 Jan  1 18:22 access.log
+drwxr-xr-x 2 root root 60 Jan  1 20:00 .
+drwxr-xr-x 4 root root 80 Jan  1 20:00 ..
+-rw-r--r-- 1 root root  0 Jan  1 20:00 access.log
 
 $ ./check.sh
   PASS  an order can be placed
-  PASS  after tonight's cleanup, no deleted file is held open on the data disk
+  PASS  tonight's cleanup emptied the log, and no deleted file is held open on the data disk
 Fixed.
 ```
 
 A job that keeps `rm` and sends the shop a `SIGHUP` afterwards passes as well.
 Both are sound. What matters is that the writer and the cleaner agree.
+
+Getting rid of the job does not pass. With the cleanup deleted or switched
+off, nothing hides the log any more, and nothing empties it either:
+
+```console
+$ ./check.sh
+  PASS  an order can be placed
+  FAIL  tonight's cleanup left the shop's log as it was, so the disk will fill up again
+Not fixed yet.
+```
 
 ## What about a restart?
 
@@ -176,19 +201,33 @@ three weeks later.
 ## Keeping it from happening again
 
 - **Use `logrotate` instead of a hand-made job.** It knows both ways of
-  rotating a log that is in use: `copytruncate` (copy, then empty in place) or
-  a `postrotate` command that tells the program to reopen its log.
+  rotating a log that is in use. For a program that can reopen its log, like
+  this shop, `postrotate` is the one to take: the old log is renamed, the
+  program is told to start a new one, and no line is lost.
 
   ```
   /srv/shop/log/*.log {
       daily
       rotate 14
       compress
+      delaycompress
       missingok
       notifempty
-      copytruncate
+      postrotate
+          kill -HUP 1
+      endscript
   }
   ```
+
+  `kill -HUP 1` fits this container, where the shop is process 1. On a server
+  with systemd it would be `systemctl kill -s HUP shop.service`. For a program
+  that cannot reopen its log there is `copytruncate`: copy the log, then empty
+  the original in place. It needs room for the copy, and lines written between
+  the copy and the emptying are lost.
+
+  I tried both in this lab with logrotate 3.22, and both pass the check. One
+  thing to know: the check runs the job once and expects an empty log right
+  away, so here the job has to call `logrotate --force`.
 
 - **Alert at 80% disk usage.** The disk did not fill up today. It took three
   weeks, at a steady pace. An alert at 80% would have come four days before
@@ -200,7 +239,7 @@ three weeks later.
 
 On first boot the shop writes the access log that three busy weeks would have
 produced, ending three hours ago when the disk ran full, and then runs the
-cleanup job once (see `stage_lab` in `shop/app.py`). The rest is real.
+cleanup job once (`shop/stage_lab.py`). The rest is real.
 
 One difference from a real server: the data disk is a RAM disk, so restarting
 the container empties it completely, orders included. On a real server a

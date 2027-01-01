@@ -28,14 +28,13 @@ curl -i -X POST -d '{"product": "Oolong 50 g", "qty": 1}' http://127.0.0.1:8107/
 ## Good to know
 
 - The data disk is `/srv` in the `shop` container. It holds 48 MB.
+- A shell on the server: `docker compose exec shop bash`.
+- The shop itself is one small program, `shop/app.py`.
 - The nightly jobs are in `/etc/cron.daily`. That folder is `shop/cron.daily/`
   in this lab folder, so a change you make here is live at once.
-- The lab has no cron daemon. `check.sh` runs tonight's cleanup job itself, to
-  see what the job does to the server.
-- The shop reopens its log file when it receives the signal `SIGHUP`.
-- `check.sh` has two tests. The second one asks "does it stay fixed after
-  tonight's cleanup?" and runs only when the first test passes.
-- `ps` and `lsof` are installed on the server: `docker compose exec shop bash`.
+- The lab has no cron daemon. `check.sh` has two tests, and the second one
+  runs tonight's cleanup job itself, to ask "does it stay fixed?". It expects
+  the job to have done its work, and it runs only when the first test passes.
 
 ## Hints
 
@@ -63,6 +62,13 @@ file no longer has a name.
 <summary>Hint 4</summary>
 
 What does the cleanup job do to a file the shop is still writing to?
+</details>
+
+<details>
+<summary>Hint 5</summary>
+
+The first lines of `shop/app.py` say how to make the shop open its log file
+again. `ps` and `lsof` are installed on the server.
 </details>
 
 ## Solution

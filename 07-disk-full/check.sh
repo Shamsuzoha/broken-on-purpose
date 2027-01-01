@@ -21,18 +21,36 @@ else
     miss "placing an order returns HTTP $code, expected 201"
 fi
 
-# 2. Run tonight's cleanup job, then look for deleted files that a process
-#    still holds open on the data disk. Only once orders work again, so that
-#    the check leaves the evidence alone while you are still investigating.
+# 2. Does it stay fixed? Run tonight's cleanup job, then look at what it did:
+#    the log the shop writes to has to be emptied (or replaced by a new one),
+#    and no deleted file may still be held open on the data disk. Only once
+#    orders work again, so that the check leaves the evidence alone while you
+#    are still investigating.
 if [ "$fail" = 0 ]; then
-    held=$(docker compose exec -T shop sh -c '
+    result=$(docker compose exec -T shop sh -c '
+        log_size() {    # size of the log file the shop has open, whatever its name
+            for fd in /proc/1/fd/*; do
+                case $(readlink "$fd") in
+                    /srv/shop/log/*) stat -L -c %s "$fd"; return ;;
+                esac
+            done
+            echo none
+        }
+        before=$(log_size)
         /etc/cron.daily/shop-clean-logs > /dev/null 2>&1
         sleep 2
-        find /proc/[0-9]*/fd -lname "/srv/*(deleted)" 2> /dev/null | wc -l' 2> /dev/null)
-    if [ "$held" = 0 ]; then
-        pass "after tonight's cleanup, no deleted file is held open on the data disk"
-    else
+        after=$(log_size)
+        held=$(find /proc/[0-9]*/fd -lname "/srv/*(deleted)" 2> /dev/null | wc -l)
+        echo "$before $after $held"' 2> /dev/null)
+    read -r before after held <<< "$result"
+    if ! [[ $before =~ ^[0-9]+$ && $after =~ ^[0-9]+$ && $held =~ ^[0-9]+$ ]]; then
+        miss "the shop has no log file open in /srv/shop/log, so the check cannot tell what the cleanup does"
+    elif [ "$held" -gt 0 ]; then
         miss "after tonight's cleanup, a deleted log file is still held open, so the disk will fill up again"
+    elif [ "$after" -ge "$before" ]; then
+        miss "tonight's cleanup left the shop's log as it was, so the disk will fill up again"
+    else
+        pass "tonight's cleanup emptied the log, and no deleted file is held open on the data disk"
     fi
 else
     echo "  ....  the second test (does it stay fixed after tonight's cleanup?) runs once the first one passes"
