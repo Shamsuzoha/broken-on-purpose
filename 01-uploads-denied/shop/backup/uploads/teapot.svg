@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" role="img" aria-label="Teapot">
+  <rect width="120" height="90" fill="#f4efe6"/>
+  <ellipse cx="56" cy="54" rx="30" ry="22" fill="#2f6f5e"/>
+  <rect x="44" y="26" width="24" height="8" rx="3" fill="#24574a"/>
+  <circle cx="56" cy="23" r="4" fill="#24574a"/>
+  <path d="M84 48 L104 36 L100 50 L86 58 Z" fill="#2f6f5e"/>
+  <path d="M27 44 C10 44 10 66 28 64" fill="none" stroke="#2f6f5e" stroke-width="6"/>
+</svg>

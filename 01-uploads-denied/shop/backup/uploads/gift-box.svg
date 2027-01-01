@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" role="img" aria-label="Gift box">
+  <rect width="120" height="90" fill="#f4efe6"/>
+  <rect x="30" y="36" width="60" height="40" rx="3" fill="#c0563b"/>
+  <rect x="26" y="26" width="68" height="14" rx="3" fill="#a3462f"/>
+  <rect x="55" y="26" width="10" height="50" fill="#f0c75e"/>
+  <path d="M60 26 C46 10 36 22 60 26 C84 22 74 10 60 26 Z" fill="#f0c75e"/>
+</svg>
