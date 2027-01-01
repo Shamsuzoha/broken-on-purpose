@@ -1,0 +1,42 @@
+name: broken-08
+
+services:
+  shop:
+    build: ./shop
+    ports:
+      - "127.0.0.1:8108:8000"
+    volumes:
+      # The host's network settings, applied at boot (see shop/entrypoint.sh).
+      - ./shop/etc:/etc/shop-net:ro
+    depends_on:
+      - stock
+      - ns1
+    restart: unless-stopped
+
+  # The stock service of the warehouse. The shop asks it on every page.
+  stock:
+    image: python:3.12-slim
+    command: python -u /opt/stock/app.py
+    volumes:
+      - ./stock:/opt/stock:ro
+    networks:
+      default:
+        aliases:
+          - stock.internal
+    restart: unless-stopped
+
+  ns1:
+    image: python:3.12-slim
+    command: python -u /opt/ns1/ns1.py
+    volumes:
+      - ./ns1:/opt/ns1:ro
+    networks:
+      default:
+        ipv4_address: 10.210.8.53
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.210.8.0/24
