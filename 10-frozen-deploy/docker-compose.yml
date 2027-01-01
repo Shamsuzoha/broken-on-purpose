@@ -1,0 +1,79 @@
+name: broken-10
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_PASSWORD: lab-only-password
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "shop"]
+      # Asked every second while starting, then left alone, so that the
+      # health check does not show up as activity on an idle server.
+      start_period: 3m
+      start_interval: 1s
+      interval: 1h
+      timeout: 3s
+    restart: unless-stopped
+
+  app:
+    build: ./app
+    environment:
+      DATABASE_URL: postgresql://postgres:lab-only-password@db/shop
+    ports:
+      - "127.0.0.1:8110:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # The accounting system of an outside company.
+  accounting:
+    image: python:3.12-slim
+    command: python -u /opt/accounting/accounting.py
+    volumes:
+      - ./accounting:/opt/accounting:ro
+    restart: unless-stopped
+
+  # Cron job: every Monday morning it sends last week's orders to accounting.
+  report:
+    build: ./app
+    command: python -u /opt/shop/weekly_report.py
+    environment:
+      DATABASE_URL: postgresql://postgres:lab-only-password@db/shop
+      ACCOUNTING_URL: http://accounting:9000/import
+    depends_on:
+      db:
+        condition: service_healthy
+      accounting:
+        condition: service_started
+    # LAB STAGING: "healthy" means the report has read its orders. The deploy
+    # below waits for that, which is the order things happened in today.
+    healthcheck:
+      test: ["CMD", "test", "-e", "/tmp/report-started"]
+      start_period: 3m
+      start_interval: 1s
+      interval: 1h
+      timeout: 2s
+
+  # This afternoon's deploy. Its first step applies the new database migration.
+  migrate:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/opt/migrate/migrate.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: lab-only-password
+      PGDATABASE: shop
+      PGAPPNAME: deploy-migration
+    volumes:
+      - ./migrate:/opt/migrate:ro
+    depends_on:
+      report:
+        condition: service_healthy
+
+volumes:
+  pgdata:
