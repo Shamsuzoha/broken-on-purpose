@@ -29,15 +29,17 @@ curl --cacert lab-ca.pem --resolve shop.lab.test:8406:127.0.0.1 https://shop.lab
 
 ## Good to know
 
-- A lab cannot use Let's Encrypt, so two things are stand-ins. `renew-cert`
-  plays the part of certbot (try `docker compose exec web renew-cert --help`),
-  and a certificate authority made for the lab plays Let's Encrypt. Everything
-  else is real: nginx, cron, the certificates and their dates.
-- The settings of `renew-cert` are in `web/renewal/` in this folder, mounted at
-  `/etc/renew-cert/renewal/` on the server.
+- A lab cannot use Let's Encrypt, so two things are stand-ins: `renew-cert`
+  plays the part of certbot, and a certificate authority made for the lab
+  plays Let's Encrypt. nginx, cron and OpenSSL are the real ones. What
+  happened before you arrived (the first certificate, three months of nightly
+  runs and their log) is staged, with real files.
+- Cron runs `renew-cert` every night from `/etc/periodic/daily/`. Its settings
+  are in `web/renewal/` in this folder, mounted at `/etc/renew-cert/renewal/`
+  on the server.
 - `check.sh` has two tests. The second one asks "does it stay fixed after the
-  next renewal?". It renews the certificate once more to find out, and it runs
-  only when the first test passes.
+  next renewal?". To find out, it runs the nightly jobs as if the certificate
+  were due again. It runs only when the first test passes.
 
 ## Hints
 

@@ -18,8 +18,7 @@ Settings in a .conf file:
   domain            = NAME      the certificate's host name
   cert_dir          = DIR       where privkey.pem and fullchain.pem are kept
   renew_before_days = N         renew when fewer than N days are left (default 30)
-  deploy_hook       = COMMAND   run after a renewal, for example to make a
-                                server load the new certificate (optional)
+  deploy_hook       = COMMAND   run COMMAND after each renewal (optional)
 
 The log is /var/log/renew-cert.log.
 EOF
@@ -32,6 +31,11 @@ case ${1:-} in
     "") ;;
     *) usage >&2; exit 2 ;;
 esac
+# RENEW_CERT_FORCE=1 in the environment does the same as --force. The lab's
+# check.sh uses it to see what the nightly job does when a renewal is due.
+if [ "${RENEW_CERT_FORCE:-0}" = 1 ]; then
+    force=1
+fi
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a /var/log/renew-cert.log; }
 

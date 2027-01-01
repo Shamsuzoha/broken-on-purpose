@@ -4,7 +4,7 @@
 #
 # usage: lab-ca-issue DOMAIN DIR [NOT_BEFORE NOT_AFTER]
 # Without the two timestamps (YYYYMMDDHHMMSSZ) the certificate is valid for
-# 90 days from now, like one from Let's Encrypt.
+# 90 days from now, as Let's Encrypt certificates were until February 2027.
 set -eu
 
 domain=$1

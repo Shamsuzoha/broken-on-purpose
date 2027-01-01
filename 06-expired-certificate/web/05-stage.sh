@@ -1,7 +1,9 @@
 #!/bin/sh
-# LAB STAGING. Runs on first boot only and puts the server into the state the
-# ticket describes. None of this exists on a real server; SOLUTION.md explains
-# what it stands for.
+# LAB STAGING. A spoiler: read this file after you have solved the lab.
+#
+# Runs on first boot only and puts the server into the state the ticket
+# describes. None of this exists on a real server; SOLUTION.md says what it
+# stands for.
 set -eu
 
 lab=/etc/ssl/lab

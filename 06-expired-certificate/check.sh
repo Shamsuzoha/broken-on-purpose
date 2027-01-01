@@ -31,13 +31,23 @@ else
     miss "visitors get a certificate error"
 fi
 
-# 2. Renew once more, then compare what nginx serves with what is on disk.
-#    Only once visitors are served again, so that the check leaves the
-#    evidence alone while you are still investigating.
+# 2. Does it stay fixed? Let the nightly jobs run as if the certificate were
+#    due again, then compare what nginx serves with what is on disk. The jobs
+#    run twice, for tonight and tomorrow night: a reload that comes a night
+#    after the renewal is early enough. Only once visitors are served again,
+#    so that the check leaves the evidence alone while you are investigating.
 if [ "$fail" = 0 ]; then
     result=$(docker compose exec -T web sh -c '
-        renew-cert --force > /dev/null 2>&1
-        disk=$(openssl x509 -noout -fingerprint -sha256 -in /etc/ssl/lab/live/shop.lab.test/fullchain.pem)
+        pem=/etc/ssl/lab/live/shop.lab.test/fullchain.pem
+        on_disk() { openssl x509 -noout -fingerprint -sha256 -in "$pem" 2> /dev/null; }
+        before=$(on_disk)
+        RENEW_CERT_FORCE=1 run-parts /etc/periodic/daily > /dev/null 2>&1
+        run-parts /etc/periodic/daily > /dev/null 2>&1
+        disk=$(on_disk)
+        if [ "$disk" = "$before" ]; then
+            echo not-renewed
+            exit 0
+        fi
         tries=0
         while [ "$tries" -lt 10 ]; do
             served=$(echo | openssl s_client -connect 127.0.0.1:443 -servername shop.lab.test 2> /dev/null \
@@ -50,11 +60,14 @@ if [ "$fail" = 0 ]; then
             sleep 0.5
         done
         echo different' 2> /dev/null)
-    if [ "$result" = same ]; then
-        pass "after a renewal, nginx serves the new certificate"
-    else
-        miss "after a renewal, nginx still serves the previous certificate, so this will happen again"
-    fi
+    case $result in
+        same)
+            pass "after the next renewal, nginx serves the new certificate" ;;
+        not-renewed)
+            miss "the nightly job in /etc/periodic/daily did not renew a certificate that was due" ;;
+        *)
+            miss "after the next renewal, nginx still serves the previous certificate, so this will happen again" ;;
+    esac
 else
     echo "  ....  the second test (does it stay fixed after the next renewal?) runs once the first one passes"
 fi
