@@ -31,9 +31,10 @@ curl http://127.0.0.1:8109/report    # the sales report
 ## Good to know
 
 - `db` is PostgreSQL 17: `docker compose exec db psql -U postgres shop`
-- The database server has 256 MB of memory (`mem_limit` in
-  `docker-compose.yml`). That is the server the client pays for. The fix has
-  to work on it, and the check tests that the limit is still there.
+- The database server has 256 MB of memory and no swap (`mem_limit` and
+  `memswap_limit` in `docker-compose.yml`). That is the server the client
+  pays for. The fix has to work on it, and the check tests that both limits
+  are still there.
 
 ## Hints
 

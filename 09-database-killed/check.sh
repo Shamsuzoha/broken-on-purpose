@@ -7,7 +7,8 @@ pass() { echo "  ${G}PASS${Z}  $1"; }
 miss() { echo "  ${R}FAIL${Z}  $1"; fail=1; }
 
 url=http://127.0.0.1:8109
-if [ -z "$(docker compose ps -q db 2> /dev/null)" ]; then
+db=$(docker compose ps -q db 2> /dev/null)
+if [ -z "$db" ]; then
     echo "The lab is not running. Start it first: docker compose up -d"
     exit 2
 fi
@@ -56,11 +57,11 @@ fi
 
 # The server is part of the ticket. A bigger one makes the report run and
 # leaves the setting that caused this in place.
-memory=$(docker inspect --format '{{.HostConfig.Memory}}' "$(docker compose ps -q db)" 2> /dev/null)
-if [ "$memory" = 268435456 ]; then
+memory=$(docker inspect --format '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' "$db" 2> /dev/null)
+if [ "$memory" = "268435456 268435456" ]; then
     pass "the database server still has its 256 MB of memory"
 else
-    miss "the database server's memory was changed (mem_limit is no longer 256m): the fix has to work on the server as it is"
+    miss "the database server's memory was changed (mem_limit or memswap_limit is no longer 256m): the fix has to work on the server as it is"
 fi
 
 if [ "$fail" = 0 ]; then

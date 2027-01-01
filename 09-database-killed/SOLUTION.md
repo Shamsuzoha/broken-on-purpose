@@ -209,8 +209,8 @@ I tried that as well, with `mem_limit` and `memswap_limit` raised to `1g` and
 
 | Reports at the same moment | Result |
 |---|---|
-| 1 | works; the grouping step used 480 MB (`Memory Usage: 491537kB`), the container peaked at 828 MB |
-| 2 | both work, and the container sits at its 1 GB limit |
+| 1 | works, in about a second; the grouping step used 480 MB (`Memory Usage: 491537kB`), and the container peaked at about 506 MB |
+| 2 | both work; the container peaked at about 976 MB of its 1024 MB |
 | 3 | all three fail with 503, and the kernel has killed again (`oom_kill 2`) |
 
 So one report at a time works with more memory, and on a server with memory
@@ -218,15 +218,22 @@ to spare, giving the database more of it is reasonable. It does not make 2 GB
 a sane value. The setting counts per step and per query, and the fault is
 back as soon as three people open the report at once.
 
-The client's server has 256 MB, and the ticket is to make the report run
-there. That is the last test of the check:
+Swap is the same answer in a slower form. With `mem_limit` left at `256m` and
+only `memswap_limit` raised to `1g`, which allows 768 MB of swap, nothing was
+killed and the report came back, after 11 seconds. With the fix it takes one
+to three. The database had pushed 290 MB into swap to get there
+(`memory.swap.peak`). My swap is compressed memory (zram), not a disk, so
+this is close to the best case.
+
+The client's server has 256 MB and no swap, and the ticket is to make the
+report run there. That is the last test of the check:
 
 ```console
 $ ./check.sh
   PASS  the sales report runs and lists the ten best customers
   PASS  no database process was killed for memory while it ran
   PASS  the front page still answers
-  FAIL  the database server's memory was changed (mem_limit is no longer 256m): the fix has to work on the server as it is
+  FAIL  the database server's memory was changed (mem_limit or memswap_limit is no longer 256m): the fix has to work on the server as it is
 Not fixed yet.
 ```
 
