@@ -1,0 +1,59 @@
+#!/bin/sh
+# renew-cert: renews TLS certificates that are close to running out.
+# Cron runs it every night (/etc/periodic/daily/renew-cert).
+#
+# In this lab it stands in for certbot: the certificate comes from the lab's
+# own certificate authority instead of Let's Encrypt, everything else works
+# the same way.
+set -eu
+
+usage() {
+    cat << 'EOF'
+usage: renew-cert [--force | --help]
+
+Renews every certificate described in /etc/renew-cert/renewal/*.conf that
+runs out within its renew_before_days. With --force, renews them all now.
+
+Settings in a .conf file:
+  domain            = NAME      the certificate's host name
+  cert_dir          = DIR       where privkey.pem and fullchain.pem are kept
+  renew_before_days = N         renew when fewer than N days are left (default 30)
+  deploy_hook       = COMMAND   run after a renewal, for example to make a
+                                server load the new certificate (optional)
+
+The log is /var/log/renew-cert.log.
+EOF
+}
+
+force=0
+case ${1:-} in
+    --force) force=1 ;;
+    -h | --help) usage; exit 0 ;;
+    "") ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a /var/log/renew-cert.log; }
+
+for conf in /etc/renew-cert/renewal/*.conf; do
+    [ -e "$conf" ] || continue
+    setting() { sed -n "s/^$1[[:space:]]*=[[:space:]]*//p" "$conf" | tail -n 1; }
+    domain=$(setting domain)
+    dir=$(setting cert_dir)
+    days=$(setting renew_before_days)
+    hook=$(setting deploy_hook)
+
+    if [ "$force" = 0 ] \
+        && openssl x509 -checkend $(( ${days:-30} * 86400 )) -noout -in "$dir/fullchain.pem" > /dev/null 2>&1; then
+        log "$domain: not due for renewal"
+        continue
+    fi
+
+    /usr/local/lib/lab-ca-issue "$domain" "$dir"
+    log "$domain: renewed, valid until $(openssl x509 -enddate -noout -in "$dir/fullchain.pem" | cut -d= -f2)"
+
+    if [ -n "$hook" ]; then
+        log "$domain: running deploy hook: $hook"
+        sh -c "$hook" || log "$domain: deploy hook failed"
+    fi
+done

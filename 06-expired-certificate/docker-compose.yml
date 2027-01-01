@@ -1,0 +1,15 @@
+name: broken-06
+
+services:
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:8406:443"
+    volumes:
+      - ./web/conf.d:/etc/nginx/conf.d:ro
+      - ./web/renewal:/etc/renew-cert/renewal:ro
+      - tls:/etc/ssl/lab
+    restart: unless-stopped
+
+volumes:
+  tls:

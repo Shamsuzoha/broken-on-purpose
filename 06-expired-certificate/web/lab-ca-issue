@@ -1,0 +1,32 @@
+#!/bin/sh
+# Stands in for the certificate authority: signs a certificate for DOMAIN with
+# the lab's own CA and writes privkey.pem and fullchain.pem into DIR.
+#
+# usage: lab-ca-issue DOMAIN DIR [NOT_BEFORE NOT_AFTER]
+# Without the two timestamps (YYYYMMDDHHMMSSZ) the certificate is valid for
+# 90 days from now, like one from Let's Encrypt.
+set -eu
+
+domain=$1
+dir=$2
+now=$(date +%s)
+not_before=${3:-$(date -u -d "@$now" +%Y%m%d%H%M%SZ)}
+not_after=${4:-$(date -u -d "@$(( now + 90 * 86400 ))" +%Y%m%d%H%M%SZ)}
+ca=/etc/ssl/lab/ca
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+    -keyout "$tmp/privkey.pem" -out "$tmp/request.csr" -subj "/CN=$domain" 2> /dev/null
+printf 'subjectAltName=DNS:%s\n' "$domain" > "$tmp/extensions"
+openssl x509 -req -in "$tmp/request.csr" \
+    -CA "$ca/ca.pem" -CAkey "$ca/ca.key" -CAcreateserial \
+    -not_before "$not_before" -not_after "$not_after" \
+    -extfile "$tmp/extensions" -out "$tmp/cert.pem" 2> /dev/null
+cat "$tmp/cert.pem" "$ca/ca.pem" > "$tmp/fullchain.pem"
+
+mkdir -p "$dir"
+chmod 600 "$tmp/privkey.pem"
+mv "$tmp/privkey.pem" "$dir/privkey.pem"
+mv "$tmp/fullchain.pem" "$dir/fullchain.pem"
