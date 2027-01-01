@@ -1,8 +1,9 @@
-"""ns1: what is left of the old DNS server.
+"""LAB STAGING. A spoiler: read this file after you have solved the lab.
 
-The machine still has its address, but the DNS service on it is gone and its
-firewall silently drops whatever arrives on port 53. A question sent there
-gets no answer at all, not even an error.
+ns1 plays a machine that you cannot log into: what is left of the old DNS
+server. The machine still has its address, but the DNS service on it is gone
+and its firewall silently drops whatever arrives on port 53. A question sent
+there gets no answer at all, not even an error.
 
 In the lab that is a socket which reads every packet and never replies.
 """

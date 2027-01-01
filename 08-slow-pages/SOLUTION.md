@@ -110,12 +110,18 @@ $ docker compose exec shop dig @127.0.0.11 stock.internal +short
 
 ### 6. Why exactly five seconds, and why every time?
 
-The system's resolver asks the servers in `resolv.conf` in the order they are
-listed. It waits for an answer before moving on to the next one, and that
-wait is five seconds unless configured otherwise. It keeps no memory of which
-server failed: the next lookup starts with the first server again. This shop
-opens a new connection to the stock service for every page, so every page
-pays the five seconds.
+The server's resolver is the one in glibc, the C library of Debian, Ubuntu and
+most other Linux servers. It asks the servers in `resolv.conf` in the order
+they are listed. It waits for an answer before moving on to the next one, and
+that wait is five seconds unless configured otherwise. It keeps no memory of
+which server failed: the next lookup starts with the first server again. This
+shop opens a new connection to the stock service for every page, so every
+page pays the five seconds.
+
+Not every resolver works that way. musl, the C library of Alpine Linux, asks
+all listed servers at once and takes the first answer. I gave an Alpine
+container on the same network the same two lines, and its lookups took 0 ms.
+The dead entry is just as wrong there. It only does not show.
 
 `10.210.8.53` was the old DNS server. When the network was rebuilt, the new
 server was added to the list and the old one was never taken out. An address
@@ -131,7 +137,9 @@ apply the file to the running server:
 $ docker compose exec shop sh -c 'cat /etc/shop-net/resolv.conf > /etc/resolv.conf'
 
 $ ./check.sh
-  PASS  three page loads, each under a second: 0.01s 0.00s 0.00s
+  PASS  three page loads, each under a second: 0.00s 0.00s 0.00s
+  PASS  every DNS server in the shop server's list answers
+  PASS  the settings the server boots from are fixed too
 Fixed.
 
 $ docker compose logs --tail 1 shop
@@ -153,6 +161,23 @@ I tried each of these in the lab, six page loads each:
 | `options rotate` | 0.00 5.02 0.00 5.03 0.00 5.02 | every second page slow |
 | the two lines swapped | 0.00 0.00 0.00 0.00 0.00 0.00 | fine, until the good server has a bad day and the dead one is the fallback |
 | dead server removed | 0.00 0.00 0.00 0.00 0.00 0.00 | the fix |
+
+The check measures three page loads and fails the first three rows on time
+alone. Swapping the lines is the tempting one, because the pages are fast
+again. That is what the second test is for:
+
+```console
+$ ./check.sh
+  PASS  three page loads, each under a second: 0.00s 0.00s 0.00s
+  FAIL  the shop server's list still has a DNS server that never answers: 10.210.8.53
+  FAIL  shop/etc/resolv.conf, which the server boots from, still lists 10.210.8.53, so the next restart brings the fault back
+Not fixed yet.
+```
+
+A line in `/etc/hosts` for `stock.internal` gets the same verdict: it makes
+this one name fast and leaves every other lookup on the server five seconds
+slow. The third test catches a fix made only in `/etc/resolv.conf` on the
+running server, which the next boot would overwrite.
 
 ## Keeping it from happening again
 

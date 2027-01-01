@@ -27,13 +27,12 @@ curl -s -o /dev/null -w '%{time_total}s\n' http://127.0.0.1:8108/
 ## Good to know
 
 - For every page, the `shop` asks the warehouse's `stock` service how many of
-  each product are left. It calls `http://stock.internal:8000/stock`.
-- The shop server's DNS settings are `shop/etc/resolv.conf` in this folder. At
-  boot they are copied to `/etc/resolv.conf` on the server. A change made only
-  on the server is gone after its next restart.
-- `127.0.0.11` is Docker's built-in DNS server. In this lab it plays the new
-  DNS server of the rebuilt office network.
-- `dig` is installed on the shop server: `docker compose exec shop bash`.
+  each product are left.
+- A shell on the shop server: `docker compose exec shop bash`. The usual
+  network tools are installed.
+- `ns1` is a machine on the office network that you cannot log into.
+- `check.sh` first measures three page loads. Two more tests, about the cause,
+  run once the pages are fast.
 
 ## Hints
 
@@ -56,6 +55,16 @@ Which part is slow?
 
 A delay of exactly five seconds is a timeout somewhere. `cat /etc/resolv.conf`,
 then put the question to each server on its own: `dig @SERVER stock.internal`
+</details>
+
+<details>
+<summary>Once you know what to change: where this lab keeps it</summary>
+
+The shop server's DNS settings are `shop/etc/resolv.conf` in this folder. At
+boot they are copied to `/etc/resolv.conf` on the server, so a change made
+only on the server is gone after its next restart. `127.0.0.11` is Docker's
+built-in DNS server. In this lab it plays the new DNS server of the rebuilt
+office network.
 </details>
 
 ## Solution

@@ -33,6 +33,35 @@ elif [ "$slow" -gt 0 ]; then
     miss "pages are too slow:$times (each must load in under 1 second)"
 fi
 
+# Fast pages can hide a cause that is still there. Is a server that never
+# answers still in the list, on the running server or in the file it boots
+# from? Only once the pages are fast, so that the check gives nothing away
+# while you are still investigating.
+if [ "$fail" = 0 ]; then
+    silent() {      # the DNS servers listed in FILE on the shop server that do not answer
+        docker compose exec -T shop sh -c '
+            for ns in $(awk "\$1 == \"nameserver\" { print \$2 }" "$1"); do
+                dig +time=2 +tries=1 "@$ns" stock.internal > /dev/null 2>&1 || printf "%s " "$ns"
+            done' sh "$1" 2> /dev/null
+    }
+    dead=$(silent /etc/resolv.conf)
+    dead=${dead% }
+    if [ -z "$dead" ]; then
+        pass "every DNS server in the shop server's list answers"
+    else
+        miss "the shop server's list still has a DNS server that never answers: $dead"
+    fi
+    dead=$(silent /etc/shop-net/resolv.conf)
+    dead=${dead% }
+    if [ -z "$dead" ]; then
+        pass "the settings the server boots from are fixed too"
+    else
+        miss "shop/etc/resolv.conf, which the server boots from, still lists $dead, so the next restart brings the fault back"
+    fi
+else
+    echo "  ....  two more tests (is the cause gone, and does it stay gone?) run once the pages are fast"
+fi
+
 if [ "$fail" = 0 ]; then
     echo "Fixed."
 else
