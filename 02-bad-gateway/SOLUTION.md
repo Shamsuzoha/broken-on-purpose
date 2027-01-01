@@ -15,7 +15,7 @@ and reload it.
 $ curl -sI http://127.0.0.1:8102/
 HTTP/1.1 502 Bad Gateway
 Server: nginx/1.29.8
-Date: Fri, 01 Jan 2027 18:14:19 GMT
+Date: Fri, 01 Jan 2027 19:50:38 GMT
 Content-Type: text/html
 Content-Length: 157
 Connection: keep-alive
@@ -44,8 +44,8 @@ request, though: nothing reaches it.
 
 ```console
 $ docker compose logs --tail 2 proxy
-proxy-1  | 2027/01/01 18:14:19 [error] 24#24: *9 connect() failed (111: Connection refused) while connecting to upstream, client: 10.210.2.1, server: _, request: "GET / HTTP/1.1", upstream: "http://10.210.2.2:8000/", host: "127.0.0.1:8102"
-proxy-1  | 10.210.2.1 - - [01/Jan/2027:18:14:19 +0000] "GET / HTTP/1.1" 502 157 "-" "curl/8.18.0" "-"
+proxy-1  | 2027/01/01 19:50:38 [error] 20#20: *1 connect() failed (111: Connection refused) while connecting to upstream, client: 10.210.2.1, server: _, request: "HEAD / HTTP/1.1", upstream: "http://10.210.2.2:8000/", host: "127.0.0.1:8102"
+proxy-1  | 10.210.2.1 - - [01/Jan/2027:19:50:38 +0000] "HEAD / HTTP/1.1" 502 0 "-" "curl/8.18.0" "-"
 ```
 
 nginx tried `10.210.2.2:8000` and the connection was refused: something has
@@ -103,11 +103,30 @@ $ docker compose exec proxy nginx -s reload
 $ ./check.sh
   PASS  the site answers with HTTP 200
   PASS  the answer comes from the shop app
+  PASS  nginx finds the app by name, not by an address that can change
 Fixed.
 ```
 
-Changing the address to `10.210.2.3` would also turn the check green, and it
-would break again at the next restart that changes the start order.
+### The fix that only looks like one
+
+The quick repair is to change the address to the one the app has today,
+`10.210.2.3`. The shop comes back, and the fault is still there: the next
+change to the start order moves the app again. The check says so:
+
+```console
+$ ./check.sh
+  PASS  the site answers with HTTP 200
+  PASS  the answer comes from the shop app
+  FAIL  nginx forwards to the address 10.210.2.3, which is the app's only until the containers start in another order
+Not fixed yet.
+```
+
+An address in the nginx configuration is fine when the Compose file pins the
+app to it with `ipv4_address`, and the check accepts that. The pinned address
+has to lie outside the range Docker hands out by itself (`ip_range` on the
+network sets that range). When I pinned the app to `10.210.2.2` without it,
+the worker started first, was given that address, and the app failed to start
+with `Address already in use`. The name is less to maintain.
 
 ## One thing the service name does not solve
 
@@ -115,6 +134,10 @@ nginx looks a name up once, when it loads its configuration. I tested this in
 the lab: with `proxy_pass http://app:8000;` in place, I stopped the app, let
 another container take its address, and started it again at a new address.
 nginx answered 502 until I ran `nginx -s reload`.
+
+With nobody at the old address it was worse. In one test the first request
+hung for 60 seconds, which is nginx's default `proxy_connect_timeout`, and
+came back as a 504. Every request after it took three seconds and returned 502.
 
 Two ways to deal with that:
 
