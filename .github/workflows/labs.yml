@@ -1,0 +1,44 @@
+name: labs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Mondays, 04:17 UTC. The labs build on images that keep changing, so a
+    # lab can stop working without a single commit here.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: labs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: shellcheck and the repository's own rules
+        run: ./lint.sh
+
+  lab:
+    name: lab ${{ matrix.lab }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Docker versions
+        run: |
+          docker version --format 'Docker Engine {{.Server.Version}}'
+          docker compose version
+      - name: Broken before the fix, fixed after it
+        run: ./test.sh ${{ matrix.lab }}
