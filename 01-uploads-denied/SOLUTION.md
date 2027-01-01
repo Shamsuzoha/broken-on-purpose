@@ -12,10 +12,10 @@ cannot get through its parent to reach it.
 ### 1. See it fail
 
 ```console
-$ curl -si -X PUT --data-binary @photo.jpg http://127.0.0.1:8101/uploads/photo.jpg
+$ curl -i -X PUT --data-binary 'test' http://127.0.0.1:8101/uploads/test.txt
 HTTP/1.0 500 Internal Server Error
 Server: shop/1.0 Python/3.12.16
-Date: Fri, 01 Jan 2027 18:13:43 GMT
+Date: Fri, 01 Jan 2027 19:49:14 GMT
 Content-Type: application/json
 Content-Length: 27
 
@@ -27,8 +27,8 @@ the log:
 
 ```console
 $ docker compose logs --tail 2 web
-web-1  | ERROR could not save upload: [Errno 13] Permission denied: '/srv/shop/data/uploads/photo.jpg'
-web-1  | 172.19.0.1 - - [01/Jan/2027 18:13:43] "PUT /uploads/photo.jpg HTTP/1.1" 500 -
+web-1  | ERROR could not save upload: [Errno 13] Permission denied: '/srv/shop/data/uploads/test.txt'
+web-1  | 172.19.0.1 - - [01/Jan/2027 19:49:14] "PUT /uploads/test.txt HTTP/1.1" 500 -
 ```
 
 Fetching a photo that came from the backup fails the same way
@@ -87,10 +87,10 @@ mkdir -p /srv/shop/data
 tar -xpf /var/backups/shop-data.tar -C /srv/shop/data
 ```
 
-The backup holds the *contents* of the data folder. `tar -p` put those back
-with the owner and permissions they had on the old server. The data folder
-itself is not in the archive. `mkdir` made it, as root, and `umask 077` made
-it private.
+The backup holds the *contents* of the data folder. `tar`, run as root, put
+those back with the owner and permissions they had on the old server. The
+data folder itself is not in the archive. `mkdir` made it, as root, and
+`umask 077` made it private.
 
 ## Fix
 
@@ -101,10 +101,44 @@ $ ./check.sh
   PASS  a new photo can be uploaded
   PASS  the uploaded photo can be downloaded again
   PASS  a photo restored from the backup is served
+  PASS  the shop still runs as its own user, not as root
+  PASS  nothing in the data folder is writable by every user
 Fixed.
 ```
 
 Nothing has to be restarted: permissions are checked on every access.
+
+### Two fixes that only look like one
+
+Both make the errors go away within a minute, which is why they are so common.
+The last two tests of the check are there for them.
+
+`chmod -R 777 /srv/shop/data` lets every user on the server read, replace and
+delete the customers' files:
+
+```console
+$ ./check.sh
+  PASS  a new photo can be uploaded
+  PASS  the uploaded photo can be downloaded again
+  PASS  a photo restored from the backup is served
+  PASS  the shop still runs as its own user, not as root
+  FAIL  5 files or folders in /srv/shop/data are now writable by every user
+Not fixed yet.
+```
+
+Running the shop as root (here: removing `user:` from `docker-compose.yml`)
+works because root may go anywhere. It also means that a hole in the upload
+code is now a hole in the whole server:
+
+```console
+$ ./check.sh
+  PASS  a new photo can be uploaded
+  PASS  the uploaded photo can be downloaded again
+  PASS  a photo restored from the backup is served
+  FAIL  the shop now runs as root, which hides the fault and hands a web app the whole server
+  PASS  nothing in the data folder is writable by every user
+Not fixed yet.
+```
 
 ## Keeping it from happening again
 

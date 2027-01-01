@@ -13,6 +13,7 @@ RUN chmod 755 /tmp/backup/uploads \
 
 COPY restore.sh /usr/local/bin/restore.sh
 COPY app.py /opt/shop/app.py
-RUN chmod 755 /usr/local/bin/restore.sh
+RUN chmod 755 /usr/local/bin/restore.sh \
+ && chmod 644 /opt/shop/app.py
 
 ENV PYTHONUNBUFFERED=1
