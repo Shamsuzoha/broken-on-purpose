@@ -7,17 +7,12 @@ services:
     environment:
       POSTGRES_DB: shop
       POSTGRES_PASSWORD: lab-only-password
-      # With oom_score_adj below, this is the setup the PostgreSQL manual
-      # recommends on Linux: the main process is protected from the kernel's
-      # out-of-memory killer, the processes that run queries are not.
-      PG_OOM_ADJUST_FILE: /proc/self/oom_score_adj
-      PG_OOM_ADJUST_VALUE: "0"
-    oom_score_adj: -1000
     volumes:
       - ./db/conf:/etc/postgresql:ro
       - ./db/init:/docker-entrypoint-initdb.d:ro
       - pgdata:/var/lib/postgresql/data
-    # All the memory this small server can give its database.
+    # All the memory this small server has for its database. It is part of
+    # the ticket, not of the fault: the fix has to work with it.
     mem_limit: 256m
     memswap_limit: 256m
     restart: unless-stopped

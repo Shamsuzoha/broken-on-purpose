@@ -7,7 +7,7 @@ the Linux kernel kills it for using too much memory. After a kill PostgreSQL
 restarts all of its sessions, and that is the moment the shop is down.
 
 **Fix:** `work_mem = 16MB`, then reload the configuration. The report then
-runs in a second or two.
+runs in one to three seconds.
 
 ## Investigation
 
@@ -112,7 +112,8 @@ kernel: Memory cgroup out of memory: Killed process 1203732 (postgres) total-vm:
 ```
 
 (Date and host name removed from the front of both lines.) One `postgres`
-process held 244 MB of the 256 MB when it was killed.
+process held 239 MB of the server's 256 MB when it was killed
+(`anon-rss:244680kB`).
 
 ### 4. Why does one query need so much?
 
@@ -174,6 +175,7 @@ $ ./check.sh
   PASS  the sales report runs and lists the ten best customers
   PASS  no database process was killed for memory while it ran
   PASS  the front page still answers
+  PASS  the database server still has its 256 MB of memory
 Fixed.
 ```
 
@@ -192,13 +194,13 @@ shop=# EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) SELECT customer, ... ;
                Group Key: customer
                Batches: 129  Memory Usage: 6353kB  Disk Usage: 57272kB
                ->  Seq Scan on orders (actual rows=800000 loops=1)
- Planning Time: 0.738 ms
- Execution Time: 2260.718 ms
+ Planning Time: 1.119 ms
+ Execution Time: 913.708 ms
 (10 rows)
 ```
 
-6 MB of memory, 57 MB of temporary files, a little over two seconds with the
-measuring switched on. Through the shop, the report came back in 0.7 seconds.
+6 MB of memory and 57 MB of temporary files. The time varies from run to
+run: five reports through the shop took between 1.1 and 3.0 seconds.
 
 ## "Why not give the database more memory?"
 
@@ -211,10 +213,22 @@ I tried that as well, with `mem_limit` and `memswap_limit` raised to `1g` and
 | 2 | both work, and the container sits at its 1 GB limit |
 | 3 | all three fail with 503, and the kernel has killed again (`oom_kill 2`) |
 
-So the check passes with more memory, and on a server with memory to spare,
-giving the database more of it is reasonable. It does not make 2 GB a sane
-value. The setting counts per step and per query, and the fault is back as
-soon as three people open the report at once.
+So one report at a time works with more memory, and on a server with memory
+to spare, giving the database more of it is reasonable. It does not make 2 GB
+a sane value. The setting counts per step and per query, and the fault is
+back as soon as three people open the report at once.
+
+The client's server has 256 MB, and the ticket is to make the report run
+there. That is the last test of the check:
+
+```console
+$ ./check.sh
+  PASS  the sales report runs and lists the ten best customers
+  PASS  no database process was killed for memory while it ran
+  PASS  the front page still answers
+  FAIL  the database server's memory was changed (mem_limit is no longer 256m): the fix has to work on the server as it is
+Not fixed yet.
+```
 
 ## Keeping it from happening again
 
@@ -230,19 +244,22 @@ soon as three people open the report at once.
 - **After tuning, run the heaviest queries on the real server** before calling
   it done. One run of the report would have shown this.
 - On a server that runs nothing but PostgreSQL, its documentation also
-  recommends the kernel setting `vm.overcommit_memory = 2`. A query that asks
-  for too much then gets an "out of memory" error instead of a kill, and the
-  other sessions stay up. (That setting counts memory for the whole machine,
-  so it does not help inside a container with its own limit.)
+  recommends the kernel setting `vm.overcommit_memory = 2`. The kernel then
+  refuses memory it cannot back, so a query that asks for too much is far
+  more likely to get an "out of memory" error than a kill, and the other
+  sessions stay up. The manual is careful about it: the setting makes a kill
+  much less likely, it does not rule one out. (It counts memory for the whole
+  machine, so it does not help inside a container with its own limit.)
 
 ## How the lab stages this
 
 The orders are generated on first start, the setting is in the configuration
 file, and the kill is done by the real kernel.
 
-One thing is arranged. The Compose file protects PostgreSQL's main process
-from the out-of-memory killer (`oom_score_adj: -1000`, with
-`PG_OOM_ADJUST_FILE` so that the processes running queries stay killable).
+One thing is arranged. `docker-compose.override.yml`, which Compose reads
+together with the main file, protects PostgreSQL's main process from the
+out-of-memory killer (`oom_score_adj: -1000`, with `PG_OOM_ADJUST_FILE` so
+that the processes running queries stay killable).
 That is the setup the PostgreSQL documentation recommends on Linux. Without
 it the kernel sometimes picked the main process as a second victim in my
 runs. Then the whole container restarted, and the log lines and counters

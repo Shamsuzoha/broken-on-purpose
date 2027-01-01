@@ -22,6 +22,11 @@ oom_kills() {
 }
 
 before=$(oom_kills)
+if [ -z "$before" ]; then
+    echo "Cannot read /sys/fs/cgroup/memory.events in the database container."
+    echo "This lab needs a Docker host with cgroup v2, where the kernel counts its kills there."
+    exit 2
+fi
 report=$(mktemp)
 trap 'rm -f "$report"' EXIT
 code=$(curl -s -o "$report" -m 180 -w '%{http_code}' "$url/report")
@@ -47,6 +52,15 @@ if [ "$code" = 200 ]; then
     pass "the front page still answers"
 else
     miss "the front page answers with HTTP $code afterwards"
+fi
+
+# The server is part of the ticket. A bigger one makes the report run and
+# leaves the setting that caused this in place.
+memory=$(docker inspect --format '{{.HostConfig.Memory}}' "$(docker compose ps -q db)" 2> /dev/null)
+if [ "$memory" = 268435456 ]; then
+    pass "the database server still has its 256 MB of memory"
+else
+    miss "the database server's memory was changed (mem_limit is no longer 256m): the fix has to work on the server as it is"
 fi
 
 if [ "$fail" = 0 ]; then

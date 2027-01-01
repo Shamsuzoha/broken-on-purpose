@@ -31,12 +31,9 @@ curl http://127.0.0.1:8109/report    # the sales report
 ## Good to know
 
 - `db` is PostgreSQL 17: `docker compose exec db psql -U postgres shop`
-- Its settings are in `db/conf/postgresql.conf` in this folder, mounted into
-  the container. After editing, run
-  `docker compose exec db psql -U postgres -c "SELECT pg_reload_conf()"`.
-  A few settings need `docker compose restart db` instead.
-- The `db` container may use 256 MB of memory (`mem_limit` in
-  `docker-compose.yml`). That stands for the RAM of a small server.
+- The database server has 256 MB of memory (`mem_limit` in
+  `docker-compose.yml`). That is the server the client pays for. The fix has
+  to work on it, and the check tests that the limit is still there.
 
 ## Hints
 
@@ -59,6 +56,15 @@ uses too much memory? `docker compose exec db cat /sys/fs/cgroup/memory.events`
 
 How much memory may one step of one query use? `SHOW work_mem;` Compare that
 with what the server has.
+</details>
+
+<details>
+<summary>Once you know what to change: where this lab keeps it</summary>
+
+The database's settings are in `db/conf/postgresql.conf` in this folder,
+mounted into the container. After editing, run
+`docker compose exec db psql -U postgres -c "SELECT pg_reload_conf()"`.
+A few settings need `docker compose restart db` instead.
 </details>
 
 ## Solution
