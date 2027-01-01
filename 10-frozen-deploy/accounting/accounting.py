@@ -1,6 +1,8 @@
-"""The accounting system of an outside company.
+"""LAB STAGING. A spoiler: read this file after you have solved the lab.
 
-It is having a bad day: it accepts connections and then never answers.
+This plays the accounting system of an outside company, a machine you cannot
+log into. It is having a bad day: it accepts connections and then never
+answers.
 """
 import socket
 

@@ -101,9 +101,9 @@ shop=# SELECT l.pid, a.application_name AS app, l.mode, l.granted
 ```
 
 A `SELECT` takes the weakest lock there is on a table, and keeps it until its
-transaction ends. Readers never disturb each other. `ALTER TABLE` needs the
-strongest lock, which tolerates nobody, so it waits until the report's
-transaction is over.
+transaction ends. Readers never disturb each other. Adding a column, like
+most forms of `ALTER TABLE`, needs the strongest lock, which tolerates
+nobody, so it waits until the report's transaction is over.
 
 The part that freezes the shop is the queue. Locks are handed out in order.
 The shop's readers would get along fine with the report, but they arrived
@@ -196,6 +196,9 @@ Each link of the chain can be cut. I tested the first two in the lab.
   With the limit set to 3 seconds for the test, the stuck report was gone
   three seconds after it went idle, and the log said
   `FATAL: terminating connection due to idle-in-transaction timeout`.
+  The setting reaches sessions that connect from then on. Sessions that are
+  already open, such as the ones a connection pool keeps, stay without a
+  limit until they reconnect. `solution.sh` sets it as its last step.
 
 - **Let migrations give up instead of queueing.** Put this at the top of every
   migration:
@@ -229,4 +232,5 @@ Each link of the chain can be cut. I tested the first two in the lab.
 Nothing is faked. `accounting` is a server that accepts connections and never
 answers (`accounting/accounting.py`). The Compose file starts the migration
 only after the report has read its orders, so the three arrive in the order
-that causes the freeze.
+that causes the freeze. One line in `app/weekly_report.py` tells the lab when
+that moment has come.
