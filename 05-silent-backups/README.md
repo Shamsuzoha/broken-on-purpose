@@ -4,10 +4,10 @@
 
 ## The ticket
 
-> An order was deleted by mistake yesterday, so I went to get it out of last
-> night's backup. The newest backup is three weeks old! The backup job is
-> still there, and nobody has worked on the server since. Please find out why
-> it stopped and get it running again.
+> An order was deleted by mistake yesterday afternoon, so I went to get it
+> back from the backup of the night before. The newest backup is three weeks
+> old! The backup job is still there, and nobody has worked on the server
+> since. Please find out why it stopped and get it running again.
 
 ## Start
 
@@ -31,11 +31,13 @@ docker compose exec shop bash
   `/backups`.
 - The backup job is `/etc/cron.d/shop-backup`. On the real server it runs at
   02:00. In the lab it runs every minute, so you never wait long.
-- The job file is copied into the image from `shop/cron.d/shop-backup`. You can
-  fix it on the running server, in this folder, or both. A fix made only on the
-  server is lost when the image is rebuilt.
-- A backup you make by hand does not count. The check passes when cron, on its
-  own, writes a fresh `/backups/shop-YYYY-MM-DD.sql.gz`.
+- The job file is copied into the image from `shop/cron.d/shop-backup`. A fix
+  made only on the running server is gone when the container is created again.
+  A fix made only in this folder reaches the server with
+  `docker compose up -d --build`. A complete fix is in both places.
+- A backup you made by hand does not count. The check waits for a new
+  `/backups/shop-YYYY-MM-DD.sql.gz` that appears after it has started, and
+  cron has to be the one that writes it.
 
 ## Hints
 

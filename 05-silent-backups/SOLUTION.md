@@ -10,7 +10,8 @@ since then, and mailed the error to a mailbox nobody reads.
 ## Investigation
 
 Everything here happens in a shell on the server: `docker compose exec shop bash`.
-Your dates will differ from mine: the lab counts back from the day you start it.
+Your dates will differ from mine, and so will the number of mails: the lab
+counts back from the moment you start it.
 
 ### 1. When did it stop?
 
@@ -109,12 +110,15 @@ not even an empty backup file.
 
 # sqlite3 /srv/shop/shop.db 'select count(*), max(id) from orders'
 16|17
+
+# sqlite3 /srv/shop/shop.db "select group_concat(id, ' ') from orders"
+1 2 3 4 5 6 7 8 9 10 11 12 13 15 16 17
 ```
 
 The backup knows 7 orders. The shop has 16 and has given out 17 order numbers.
-The missing one, number 14, is the order that was deleted yesterday. It was
-placed after the last backup, so no backup has it, and nine more orders exist
-only in the live database.
+Number 14 is the gap: the order that was deleted yesterday. It was placed long
+after the last backup, so no backup has it, and nine more orders exist only in
+the live database.
 
 ## Fix
 
@@ -155,8 +159,8 @@ three weeks and nobody was told.
 
 ## How the lab stages this
 
-On first boot, `shop/entrypoint.sh` creates the database, writes the old
+On first boot, `shop/stage-lab.sh` creates the database, writes the old
 backup and dates it three weeks back, dates the job file to that afternoon,
 and puts one cron mail for every night since then into root's mailbox. Cron
-itself is real, and so is every mail after those. `shop/sendmail` is a small stand-in that
-delivers mail to `/var/mail/root`.
+itself is real, and so is every mail after those. `shop/sendmail` is a small
+stand-in for a mail server: it appends each mail to `/var/mail/root`.

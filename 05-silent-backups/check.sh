@@ -11,8 +11,9 @@ if [ -z "$(docker compose ps -q shop 2> /dev/null)" ]; then
     exit 2
 fi
 
-# A backup made by hand does not count: the file has to be written by cron
-# after this check started. The job runs every minute.
+# A backup made by hand before the check does not count: the file has to
+# appear after this check started. The job runs every minute, so cron writes
+# one within that time if the job works.
 start=$(date +%s)
 echo "  Waiting up to 80 seconds for cron to write a backup..."
 found=""
