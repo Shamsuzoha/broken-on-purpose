@@ -1,0 +1,8 @@
+#!/bin/sh
+# Local mail delivery. This server sends no mail to the outside world:
+# whatever is mailed to a local user is appended to /var/mail/root.
+{
+    printf 'From cron@shop %s\n' "$(date)"
+    cat
+    printf '\n'
+} >> /var/mail/root

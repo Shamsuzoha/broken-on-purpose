@@ -1,0 +1,10 @@
+# Backup of the shop database.
+# Keeps one file per day. (Before, a single shop.sql.gz was overwritten every night.)
+#
+# On the real server this runs at 02:00. In the lab it runs every minute,
+# so you never wait long to see what it does.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# m h dom mon dow user command
+* * * * * root sqlite3 /srv/shop/shop.db .dump | gzip > /backups/shop-$(date +%F).sql.gz

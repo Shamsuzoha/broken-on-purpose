@@ -1,0 +1,12 @@
+name: broken-05
+
+services:
+  shop:
+    build: ./shop
+    hostname: shop
+    volumes:
+      - backups:/backups
+    restart: unless-stopped
+
+volumes:
+  backups:
