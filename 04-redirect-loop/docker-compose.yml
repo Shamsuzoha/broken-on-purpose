@@ -1,0 +1,22 @@
+name: broken-04
+
+services:
+  app:
+    image: python:3.12-slim
+    command: python -u /opt/app/app.py
+    environment:
+      # Switched on last week, as the security review asked.
+      FORCE_HTTPS: "1"
+    volumes:
+      - ./app:/opt/app:ro
+    restart: unless-stopped
+
+  proxy:
+    build: ./proxy
+    ports:
+      - "127.0.0.1:8404:443"
+    volumes:
+      - ./proxy/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      - app
+    restart: unless-stopped
