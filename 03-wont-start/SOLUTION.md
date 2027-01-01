@@ -97,16 +97,31 @@ the same where it is installed, and `tr -d '\r'` works everywhere: it is what
 
 ## Keeping it from happening again
 
+- **Stop uploading files by hand.** The client edited the file on a laptop and
+  copied it to the server, so nothing stood between the editor and production.
+  Build the image from the repository, and the next two points can do their work.
 - **Let Git fix line endings for everyone.** A `.gitattributes` file with
   `*.sh text eol=lf` makes Git check shell scripts out with Linux line endings
   on every machine, Windows included. This repository has that rule for all
   text files, with one exception: this lab's `start.sh`.
+- **Fail early.** A step in the build pipeline that stops when a script has
+  carriage returns:
+
+  ```bash
+  if grep -rIl $'\r' --include='*.sh' .; then
+      echo "Windows line endings in the scripts above" >&2
+      exit 1
+  fi
+  ```
+
+  The shorter `! grep ...` is a trap. A pipeline step usually runs under
+  `bash -e`, and `bash -e` ignores the result of a command that starts with
+  `!`. I tried it: the step went on with the file still there. That form only
+  works as the very last line of a step.
 - **Set the editor to LF.** In VS Code it is the `CRLF` / `LF` switch in the
-  status bar. An `.editorconfig` with `end_of_line = lf` sets it for the whole
-  project.
-- **Fail early.** A check in the build pipeline such as
-  `! grep -rIl $'\r' --include='*.sh' .` stops a script with carriage returns
-  before it reaches a server.
+  status bar. An `.editorconfig` file with `end_of_line = lf` sets it for the
+  whole project in every editor that reads that file. VS Code needs the
+  EditorConfig extension for it.
 
 ## How the lab stages this
 
