@@ -5,7 +5,7 @@ services:
     image: python:3.12-slim
     command: python -u /opt/app/app.py
     environment:
-      # Switched on last week, as the security review asked.
+      # Switched on after the security review, as its report asked.
       FORCE_HTTPS: "1"
     volumes:
       - ./app:/opt/app:ro

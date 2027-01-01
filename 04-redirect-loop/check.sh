@@ -7,7 +7,11 @@ pass() { echo "  ${G}PASS${Z}  $1"; }
 miss() { echo "  ${R}FAIL${Z}  $1"; fail=1; }
 
 url=https://127.0.0.1:8404
-if ! curl -ks -o /dev/null -m 5 "$url/"; then
+probe=0
+curl -ks -o /dev/null -m 5 "$url/" || probe=$?
+# 28 is curl's timeout: something listens and does not answer. That is a fault
+# to look into, not a lab that is switched off.
+if [ "$probe" != 0 ] && [ "$probe" != 28 ]; then
     echo "Nothing answers on $url. Start the lab first: docker compose up -d"
     exit 2
 fi
@@ -22,6 +26,8 @@ if [ "$code" != 200 ]; then
 fi
 if [ "$code" = 200 ]; then
     pass "the shop page loads over HTTPS"
+elif [ "$code" = 000 ]; then
+    miss "the shop does not answer within 15 seconds"
 else
     miss "following the redirects from $url/ never reaches the page (last answer: HTTP $code)"
 fi

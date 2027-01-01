@@ -81,7 +81,8 @@ $ grep -n proxy_set_header proxy/conf.d/shop.conf
 12:        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 ```
 
-It does not. Until last week nobody noticed, because nothing looked at it.
+It does not. Nobody noticed while Force HTTPS was off, because nothing
+looked at that header.
 
 ## Fix
 
